@@ -1,0 +1,20 @@
+{
+  "name": "@ticket-engine/core",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./db": "./src/db.js",
+    "./errors": "./src/errors.js",
+    "./auth-utils": "./src/auth.utils.js",
+    "./services/auth": "./src/services/auth.service.js",
+    "./services/event": "./src/services/event.service.js",
+    "./services/booking": "./src/services/booking.service.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.3"
+  }
+}

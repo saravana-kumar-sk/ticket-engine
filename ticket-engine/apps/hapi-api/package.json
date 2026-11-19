@@ -1,0 +1,18 @@
+{
+  "name": "@ticket-engine/hapi-api",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file=../../.env src/server.js",
+    "dev": "node --env-file=../../.env --watch src/server.js"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@hapi/hapi": "^21.3.12",
+    "@hapi/joi": "^17.1.1",
+    "@ticket-engine/core": "*",
+    "dotenv": "^16.4.7",
+    "pino": "^9.6.0"
+  }
+}

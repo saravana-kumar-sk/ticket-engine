@@ -1,0 +1,20 @@
+{
+  "name": "ticket-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "migrate": "node-pg-migrate -m packages/core/migrations up",
+    "migrate:down": "node-pg-migrate -m packages/core/migrations down",
+    "dev:express": "npm run dev --workspace=apps/express-api",
+    "dev:hapi": "npm run dev --workspace=apps/hapi-api",
+    "test": "npm run test --workspace=apps/express-api"
+  },
+  "devDependencies": {
+    "node-pg-migrate": "^7.7.0"
+  }
+}
