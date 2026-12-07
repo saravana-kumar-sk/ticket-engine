@@ -10,5 +10,7 @@ RUN npm ci --workspace=apps/express-api --workspace=packages/core --include=dev
 COPY packages/core ./packages/core
 COPY apps/express-api ./apps/express-api
 
+RUN npm run build --workspace=packages/core
+
 EXPOSE 3000
 CMD ["node", "apps/express-api/src/server.js"]

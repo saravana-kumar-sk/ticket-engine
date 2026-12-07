@@ -7,6 +7,10 @@ import pino from 'pino';
 import { setupSwagger } from './openapi/swagger.js';
 import { router } from './routes/index.js';
 import { errorHandler } from './middleware/error.handler.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 export const logger = pino({
   level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
@@ -47,6 +51,9 @@ export function createApp() {
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', uptime: process.uptime() });
   });
+
+  // Web UI (plain HTML/JS in apps/express-api/public) at "/"
+  app.use(express.static(PUBLIC_DIR));
 
   // Swagger UI
   setupSwagger(app);

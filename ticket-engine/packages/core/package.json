@@ -10,9 +10,16 @@
     "./auth-utils": "./src/auth.utils.js",
     "./services/auth": "./src/services/auth.service.js",
     "./services/event": "./src/services/event.service.js",
-    "./services/booking": "./src/services/booking.service.js"
+    "./services/booking": "./src/services/booking.service.js",
+    "./rag": "./dist/rag/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "rag:ingest": "tsx --env-file=../../.env src/rag/ingest.ts",
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.3"

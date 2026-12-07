@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticket Engine</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎟️ Ticket Engine</div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="events" class="active">Events</button>
+      <button data-tab="bookings" data-auth>My bookings</button>
+      <button data-tab="organizer" data-role="ORGANIZER">Create event</button>
+      <button data-tab="support">Support assistant</button>
+    </nav>
+    <div class="session" id="session">
+      <span id="who">Not signed in</span>
+      <button id="logoutBtn" class="link" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Auth -->
+    <section id="authPanel" class="card">
+      <h2>Sign in</h2>
+      <div class="auth-grid">
+        <form id="loginForm">
+          <h3>Login</h3>
+          <label>Email <input name="email" type="email" required autocomplete="username"></label>
+          <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+          <button type="submit">Login</button>
+        </form>
+        <form id="registerForm">
+          <h3>Register</h3>
+          <label>Name <input name="name" required maxlength="255"></label>
+          <label>Email <input name="email" type="email" required autocomplete="username"></label>
+          <label>Password (min 8) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+          <label>Role
+            <select name="role">
+              <option value="CUSTOMER">Customer (books tickets)</option>
+              <option value="ORGANIZER">Organizer (creates events)</option>
+            </select>
+          </label>
+          <button type="submit">Create account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Events -->
+    <section data-panel="events" class="card">
+      <div class="row-between">
+        <h2>Events</h2>
+        <div class="pager">
+          <button id="prevPage" class="ghost">‹ Prev</button>
+          <span id="pageInfo"></span>
+          <button id="nextPage" class="ghost">Next ›</button>
+        </div>
+      </div>
+      <div id="eventsList" class="grid"></div>
+    </section>
+
+    <!-- My bookings -->
+    <section data-panel="bookings" class="card" hidden>
+      <div class="row-between">
+        <h2>My bookings</h2>
+        <button id="refreshBookings" class="ghost">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Event</th><th>Venue</th><th>Date</th><th>Seats</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="bookingsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Organizer -->
+    <section data-panel="organizer" class="card" hidden>
+      <h2>Create event</h2>
+      <form id="eventForm" class="form-grid">
+        <label>Title <input name="title" required maxlength="500"></label>
+        <label>Venue <input name="venue" required maxlength="500"></label>
+        <label>Date &amp; time <input name="eventDate" type="datetime-local" required></label>
+        <label>Total seats <input name="totalSeats" type="number" min="1" required></label>
+        <label>Price (₹) <input name="priceRupees" type="number" min="0" step="0.01" required></label>
+        <button type="submit">Create event</button>
+      </form>
+    </section>
+
+    <!-- Support / RAG -->
+    <section data-panel="support" class="card" hidden>
+      <h2>Support assistant <small>RAG over the booking policy docs</small></h2>
+      <div class="chat" id="chat">
+        <p class="hint">Try: “How do I get my money back?”, “What does ERR_SEAT_LOCK_409 mean?”, “What do VIP passes include?”, or something off-topic like “Can I bring my dog?” to see the guardrail refuse.</p>
+      </div>
+      <form id="askForm" class="ask">
+        <select name="ticketTier" title="Ticket tier filter">
+          <option value="">Any tier</option>
+          <option value="STANDARD">Standard</option>
+          <option value="VIP">VIP</option>
+        </select>
+        <input name="question" placeholder="Ask about refunds, VIP passes, booking errors…" maxlength="1000" required>
+        <button type="submit">Ask</button>
+      </form>
+    </section>
+
+    <!-- API log -->
+    <section class="card log">
+      <div class="row-between">
+        <h2>API log <small>what the UI sent and got back</small></h2>
+        <button id="clearLog" class="ghost">Clear</button>
+      </div>
+      <ol id="apiLog"></ol>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Booking dialog -->
+  <dialog id="bookDialog">
+    <form method="dialog" id="bookForm">
+      <h3 id="bookTitle">Book seats</h3>
+      <p id="bookMeta" class="muted"></p>
+      <label>Seats (1–20) <input name="seats" type="number" min="1" max="20" value="1" required></label>
+      <p class="muted small">Each booking sends a fresh <code>Idempotency-Key</code>. After booking, “Retry same request” resends the same key to show the server replays the first result instead of booking twice.</p>
+      <div class="row-end">
+        <button value="cancel" class="ghost" formnovalidate>Close</button>
+        <button id="retryBtn" type="button" class="ghost" hidden>Retry same request</button>
+        <button id="confirmBook" type="button">Book</button>
+      </div>
+      <pre id="bookResult" class="result" hidden></pre>
+    </form>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

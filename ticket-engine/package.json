@@ -8,6 +8,8 @@
     "apps/*"
   ],
   "scripts": {
+    "build": "npm run build --workspace=packages/core",
+    "rag:ingest": "npm run rag:ingest --workspace=packages/core",
     "migrate": "node-pg-migrate -m packages/core/migrations up",
     "migrate:down": "node-pg-migrate -m packages/core/migrations down",
     "dev:express": "npm run dev --workspace=apps/express-api",

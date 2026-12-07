@@ -2,7 +2,7 @@ version: "3.9"
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.7-pg17
     container_name: ticket-postgres
     environment:
       POSTGRES_USER: ticket
@@ -43,6 +43,8 @@ services:
       BCRYPT_ROUNDS: 12
       PORT_EXPRESS: 3000
       NODE_ENV: production
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
     ports:
       - "3000:3000"
     depends_on:
@@ -68,6 +70,8 @@ services:
       BCRYPT_ROUNDS: 12
       PORT_HAPI: 3001
       NODE_ENV: production
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
     ports:
       - "3001:3001"
     depends_on:
