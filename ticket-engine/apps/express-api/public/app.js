@@ -92,7 +92,7 @@ function clearSession() {
   state.user = null;
   try { localStorage.removeItem('te.session'); } catch { /* ignore */ }
   renderSession();
-  showTab('events');
+  showTab('events', { scroll: false });
 }
 
 function loadSession() {
@@ -115,11 +115,18 @@ function renderSession() {
 }
 
 // ---------- tabs ----------
-function showTab(name) {
+// Switch section; scroll=true brings it into view (below the sticky top bar).
+function showTab(name, { scroll = true } = {}) {
   $$('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   if (name === 'bookings') loadBookings();
   if (name === 'events') loadEvents();
+  if (scroll) {
+    const panel = $(`[data-panel="${name}"]`);
+    // after the panel is unhidden and laid out
+    requestAnimationFrame(() => panel?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (name === 'support') setTimeout(() => $('#askForm').question.focus({ preventScroll: true }), 400);
+  }
 }
 
 // ---------- events ----------
@@ -419,7 +426,6 @@ async function loadDemoConfig() {
           saveSession(data.token, data.user);
           toast(`Signed in as ${data.user.name}`);
           showTab(acct.role === 'ORGANIZER' ? 'organizer' : 'events');
-          $('#app').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) { toast(err.message, true); }
       });
     };
@@ -428,6 +434,15 @@ async function loadDemoConfig() {
     $('#demoHint').hidden = false;
   } catch { /* demo config is optional */ }
 }
+
+// Hero / feature-card shortcuts: <button data-goto="events|support">
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-goto]');
+  if (!g) return;
+  e.preventDefault();
+  showTab(g.dataset.goto);
+  if (g.dataset.goto === 'events' && !state.user) toast('Use “Try as demo customer” to book seats');
+});
 
 $('#sampleQs').addEventListener('click', (e) => {
   const chip = e.target.closest('button[data-q]');

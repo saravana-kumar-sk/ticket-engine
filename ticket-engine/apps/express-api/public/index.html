@@ -34,6 +34,7 @@
       <div class="cta" id="demoCta">
         <button id="demoCustomer" class="cta-btn" hidden>▶ Try as demo customer</button>
         <button id="demoOrganizer" class="cta-btn secondary" hidden>Try as demo organizer</button>
+        <button class="cta-btn secondary" data-goto="support">🤖 Ask the RAG assistant</button>
         <a id="githubLink" class="cta-link" href="https://github.com/saravana-kumar-sk/ticket-engine" target="_blank" rel="noopener">GitHub source ↗</a>
         <a class="cta-link" href="/docs" target="_blank" rel="noopener">API docs (Swagger) ↗</a>
       </div>
@@ -50,16 +51,19 @@
       <div class="f-icon">🔁</div>
       <h3>Idempotent bookings</h3>
       <p>Every booking carries an <code>Idempotency-Key</code> (SHA-256 request hash). Book seats, then press <b>Retry same request</b>: the server replays the first result instead of charging twice.</p>
+      <button class="try" data-goto="events">Try it: book seats →</button>
     </article>
     <article class="feature">
       <div class="f-icon">🔒</div>
       <h3>No overselling</h3>
       <p><code>SELECT … FOR UPDATE</code> + a <code>CHECK (available_seats ≥ 0)</code> constraint in one transaction. In tests, 25 concurrent requests for 5 seats create exactly 5 bookings.</p>
+      <button class="try" data-goto="events">See live seat counts →</button>
     </article>
     <article class="feature">
       <div class="f-icon">🤖</div>
       <h3>Grounded RAG assistant</h3>
       <p>Hybrid search (pgvector + full-text, Reciprocal Rank Fusion) over policy docs, answers with citations, and a similarity guardrail that refuses off-topic questions <i>without</i> calling the LLM.</p>
+      <button class="try" data-goto="support">Try it: ask a question →</button>
     </article>
   </section>
 
