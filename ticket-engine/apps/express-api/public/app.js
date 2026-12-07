@@ -19,6 +19,7 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null) continue;
     if (k === 'class') node.className = v;
     else if (k === 'on') for (const [evt, fn] of Object.entries(v)) node.addEventListener(evt, fn);
     else if (v !== undefined && v !== null) node.setAttribute(k, v);
@@ -143,19 +144,30 @@ async function loadEvents() {
 
 function eventCard(ev) {
   const low = ev.available_seats <= Math.max(5, ev.total_seats * 0.1);
-  const canBook = state.user && ev.available_seats > 0;
+  const soldOut = ev.available_seats <= 0;
+  const pctLeft = ev.total_seats ? Math.round((ev.available_seats / ev.total_seats) * 100) : 0;
+  const bar = el('div', { class: `bar${low ? ' low' : ''}` }, el('span'));
+  bar.firstChild.style.width = `${pctLeft}%`;
   return el('article', { class: 'event' },
     el('h3', {}, ev.title),
-    el('div', { class: 'muted small' }, `${ev.venue} · ${fmtDate(ev.event_date)}`),
-    ev.organizer_name ? el('div', { class: 'muted small' }, `by ${ev.organizer_name}`) : null,
-    el('div', {}, el('strong', {}, rupees(ev.price_paise)), ' per seat'),
-    el('div', { class: `seats${low ? ' low' : ''}` }, `${ev.available_seats} of ${ev.total_seats} seats left`),
+    el('div', { class: 'muted small' }, `📍 ${ev.venue}`),
+    el('div', { class: 'muted small' }, `🗓️ ${fmtDate(ev.event_date)}`),
+    el('div', { class: 'price' }, Number(ev.price_paise) === 0 ? 'Free' : rupees(ev.price_paise),
+      Number(ev.price_paise) === 0 ? '' : el('span', { class: 'muted small' }, ' / seat')),
+    bar,
+    el('div', { class: `seats${low ? ' low' : ''}` },
+      soldOut ? 'Sold out' : `${ev.available_seats} of ${ev.total_seats} seats left`),
     el('button', {
-      disabled: canBook ? null : '',
-      title: state.user ? '' : 'Sign in to book',
-      on: { click: () => openBooking(ev) },
-    }, ev.available_seats > 0 ? (state.user ? 'Book seats' : 'Sign in to book') : 'Sold out'),
+      disabled: soldOut ? '' : null,
+      class: state.user ? null : 'ghost',
+      on: { click: () => (state.user ? openBooking(ev) : goSignIn()) },
+    }, soldOut ? 'Sold out' : (state.user ? 'Book seats' : 'Sign in to book')),
   );
+}
+
+function goSignIn() {
+  toast('Sign in first — or use the one-click demo buttons at the top');
+  $('#authPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ---------- booking (with idempotency demo) ----------
@@ -388,5 +400,42 @@ $('#askForm').addEventListener('submit', (e) => {
   ask(question.trim(), ticketTier || undefined);
 });
 
+// ---------- one-click demo logins (hosted demo only, DEMO_MODE=true) ----------
+async function loadDemoConfig() {
+  try {
+    const res = await fetch(`${API}/demo`);
+    if (!res.ok) return;
+    const cfg = await res.json();
+    if (cfg.links?.github) $('#githubLink').href = cfg.links.github;
+    if (!cfg.enabled) return;
+    const byRole = Object.fromEntries(cfg.accounts.map((a) => [a.role, a]));
+    const wire = (btnId, acct) => {
+      if (!acct) return;
+      const b = $(btnId);
+      b.hidden = false;
+      b.addEventListener('click', async () => {
+        try {
+          const { data } = await api('POST', '/auth/login', { body: { email: acct.email, password: acct.password } });
+          saveSession(data.token, data.user);
+          toast(`Signed in as ${data.user.name}`);
+          showTab(acct.role === 'ORGANIZER' ? 'organizer' : 'events');
+          $('#app').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) { toast(err.message, true); }
+      });
+    };
+    wire('#demoCustomer', byRole.CUSTOMER);
+    wire('#demoOrganizer', byRole.ORGANIZER);
+    $('#demoHint').hidden = false;
+  } catch { /* demo config is optional */ }
+}
+
+$('#sampleQs').addEventListener('click', (e) => {
+  const chip = e.target.closest('button[data-q]');
+  if (!chip) return;
+  $('#askForm').ticketTier.value = chip.dataset.tier ?? '';
+  ask(chip.dataset.q, chip.dataset.tier || undefined);
+});
+
 loadSession();
 renderSession();
+loadDemoConfig();

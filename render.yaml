@@ -1,0 +1,33 @@
+# Render Blueprint — free-tier hosted demo of ticket-engine (Express API + web UI).
+# Database: an external Neon Postgres (free tier, supports pgvector). See ticket-engine/docs/DEPLOY.md.
+services:
+  - type: web
+    name: ticket-engine
+    runtime: docker
+    plan: free
+    rootDir: ticket-engine
+    dockerfilePath: ./apps/express-api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL          # Neon connection string (…?sslmode=require), set in the dashboard
+        sync: false
+      - key: GEMINI_API_KEY        # Google AI Studio key, set in the dashboard
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: BCRYPT_ROUNDS
+        value: "10"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE             # shows the one-click demo customer / organizer logins
+        value: "true"
+      - key: RAG_DAILY_LIMIT       # protects the Gemini free-tier quota on a public demo
+        value: "200"
+      - key: PG_POOL_MAX
+        value: "5"
+      - key: PG_CONNECT_TIMEOUT_MS # Neon can take a few seconds to wake from auto-suspend
+        value: "10000"

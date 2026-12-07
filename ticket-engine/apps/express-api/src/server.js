@@ -2,7 +2,8 @@ import 'dotenv/config';
 import { createApp, logger } from './app.js';
 import { pool } from '@ticket-engine/core';
 
-const PORT = parseInt(process.env.PORT_EXPRESS ?? '3000', 10);
+// PORT is set by cloud hosts (Render, Railway, Koyeb …); PORT_EXPRESS for local dev.
+const PORT = parseInt(process.env.PORT ?? process.env.PORT_EXPRESS ?? '3000', 10);
 
 const app = createApp();
 const server = app.listen(PORT, () => {

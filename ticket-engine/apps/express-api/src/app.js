@@ -19,6 +19,10 @@ export const logger = pino({
 export function createApp() {
   const app = express();
 
+  // Behind a cloud load balancer (Render, Railway, …): trust the first proxy hop so
+  // rate limits see the real client IP instead of the proxy's.
+  if (process.env.TRUST_PROXY !== 'false') app.set('trust proxy', 1);
+
   // Security headers
   app.use(helmet());
 

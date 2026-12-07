@@ -9,9 +9,10 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  max: 20,
+  max: Number(process.env.PG_POOL_MAX ?? 20),
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  // Serverless Postgres (e.g. Neon free tier) can take a few seconds to wake from auto-suspend.
+  connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS ?? 2000),
 });
 
 pool.on('error', (err) => {

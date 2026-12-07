@@ -3,28 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ticket Engine</title>
+  <title>Ticket Engine — concurrency-safe bookings + RAG support</title>
+  <meta name="description" content="Event booking backend in Node.js and PostgreSQL: idempotent bookings, no overselling, and a RAG support assistant with pgvector and Gemini.">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">🎟️ Ticket Engine</div>
-    <nav class="tabs" id="tabs">
+    <a class="brand" href="#top">🎟️ Ticket Engine</a>
+    <nav class="tabs" id="tabs" aria-label="App sections">
       <button data-tab="events" class="active">Events</button>
       <button data-tab="bookings" data-auth>My bookings</button>
       <button data-tab="organizer" data-role="ORGANIZER">Create event</button>
-      <button data-tab="support">Support assistant</button>
+      <button data-tab="support">Support assistant <span class="pill">RAG</span></button>
     </nav>
-    <div class="session" id="session">
-      <span id="who">Not signed in</span>
-      <button id="logoutBtn" class="link" hidden>Sign out</button>
+    <div class="session">
+      <span id="who" class="who">Not signed in</span>
+      <button id="logoutBtn" class="ghost small-btn" hidden>Sign out</button>
     </div>
   </header>
 
-  <main>
+  <!-- Hero -->
+  <section class="hero" id="top">
+    <div class="hero-inner">
+      <p class="eyebrow">Portfolio project · Backend engineering</p>
+      <h1>Event booking that never oversells,<br>with an AI support assistant that never makes things up.</h1>
+      <p class="lead">
+        A Node.js + PostgreSQL booking backend with idempotent payments-style requests, row-level locking,
+        and a Retrieval-Augmented Generation assistant grounded in the booking policies.
+      </p>
+      <div class="cta" id="demoCta">
+        <button id="demoCustomer" class="cta-btn" hidden>▶ Try as demo customer</button>
+        <button id="demoOrganizer" class="cta-btn secondary" hidden>Try as demo organizer</button>
+        <a id="githubLink" class="cta-link" href="https://github.com/saravana-kumar-sk/ticket-engine" target="_blank" rel="noopener">GitHub source ↗</a>
+        <a class="cta-link" href="/docs" target="_blank" rel="noopener">API docs (Swagger) ↗</a>
+      </div>
+      <ul class="stack" aria-label="Tech stack">
+        <li>Node.js</li><li>TypeScript</li><li>Express 5</li><li>Hapi</li><li>PostgreSQL</li>
+        <li>pgvector</li><li>Gemini</li><li>JWT + RBAC</li><li>Zod / Joi</li><li>Jest</li><li>Docker</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- What to try -->
+  <section class="features" aria-label="What to try">
+    <article class="feature">
+      <div class="f-icon">🔁</div>
+      <h3>Idempotent bookings</h3>
+      <p>Every booking carries an <code>Idempotency-Key</code> (SHA-256 request hash). Book seats, then press <b>Retry same request</b>: the server replays the first result instead of charging twice.</p>
+    </article>
+    <article class="feature">
+      <div class="f-icon">🔒</div>
+      <h3>No overselling</h3>
+      <p><code>SELECT … FOR UPDATE</code> + a <code>CHECK (available_seats ≥ 0)</code> constraint in one transaction. In tests, 25 concurrent requests for 5 seats create exactly 5 bookings.</p>
+    </article>
+    <article class="feature">
+      <div class="f-icon">🤖</div>
+      <h3>Grounded RAG assistant</h3>
+      <p>Hybrid search (pgvector + full-text, Reciprocal Rank Fusion) over policy docs, answers with citations, and a similarity guardrail that refuses off-topic questions <i>without</i> calling the LLM.</p>
+    </article>
+  </section>
+
+  <main id="app">
     <!-- Auth -->
     <section id="authPanel" class="card">
-      <h2>Sign in</h2>
+      <div class="row-between">
+        <h2>Sign in</h2>
+        <span class="muted small" id="demoHint" hidden>Or use the one-click demo buttons above.</span>
+      </div>
       <div class="auth-grid">
         <form id="loginForm">
           <h3>Login</h3>
@@ -33,7 +78,7 @@
           <button type="submit">Login</button>
         </form>
         <form id="registerForm">
-          <h3>Register</h3>
+          <h3>Create an account</h3>
           <label>Name <input name="name" required maxlength="255"></label>
           <label>Email <input name="email" type="email" required autocomplete="username"></label>
           <label>Password (min 8) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
@@ -51,11 +96,11 @@
     <!-- Events -->
     <section data-panel="events" class="card">
       <div class="row-between">
-        <h2>Events</h2>
+        <h2>Upcoming events</h2>
         <div class="pager">
-          <button id="prevPage" class="ghost">‹ Prev</button>
+          <button id="prevPage" class="ghost small-btn">‹ Prev</button>
           <span id="pageInfo"></span>
-          <button id="nextPage" class="ghost">Next ›</button>
+          <button id="nextPage" class="ghost small-btn">Next ›</button>
         </div>
       </div>
       <div id="eventsList" class="grid"></div>
@@ -65,7 +110,7 @@
     <section data-panel="bookings" class="card" hidden>
       <div class="row-between">
         <h2>My bookings</h2>
-        <button id="refreshBookings" class="ghost">Refresh</button>
+        <button id="refreshBookings" class="ghost small-btn">Refresh</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -78,11 +123,12 @@
     <!-- Organizer -->
     <section data-panel="organizer" class="card" hidden>
       <h2>Create event</h2>
+      <p class="muted small">Only ORGANIZER and ADMIN roles can create events (role-based access control, enforced by the API).</p>
       <form id="eventForm" class="form-grid">
         <label>Title <input name="title" required maxlength="500"></label>
         <label>Venue <input name="venue" required maxlength="500"></label>
         <label>Date &amp; time <input name="eventDate" type="datetime-local" required></label>
-        <label>Total seats <input name="totalSeats" type="number" min="1" required></label>
+        <label>Total seats <input name="totalSeats" type="number" min="1" max="10000" required></label>
         <label>Price (₹) <input name="priceRupees" type="number" min="0" step="0.01" required></label>
         <button type="submit">Create event</button>
       </form>
@@ -90,10 +136,19 @@
 
     <!-- Support / RAG -->
     <section data-panel="support" class="card" hidden>
-      <h2>Support assistant <small>RAG over the booking policy docs</small></h2>
-      <div class="chat" id="chat">
-        <p class="hint">Try: “How do I get my money back?”, “What does ERR_SEAT_LOCK_409 mean?”, “What do VIP passes include?”, or something off-topic like “Can I bring my dog?” to see the guardrail refuse.</p>
+      <div class="row-between">
+        <h2>Support assistant <small>RAG over the booking policy docs</small></h2>
       </div>
+      <div class="rag-flow" aria-label="How the assistant answers">
+        <span>Question</span><i>→</i><span>Gemini embedding</span><i>→</i><span>pgvector + full-text (RRF)</span><i>→</i><span>Guardrail ≥ 0.60</span><i>→</i><span>Top-3 context</span><i>→</i><span>Gemini answer + citations</span>
+      </div>
+      <div class="chips" id="sampleQs">
+        <button class="chip" data-q="How do I get my money back?">How do I get my money back?</button>
+        <button class="chip" data-q="What does ERR_SEAT_LOCK_409 mean?">What does ERR_SEAT_LOCK_409 mean?</button>
+        <button class="chip" data-q="What do VIP passes include?" data-tier="VIP">What do VIP passes include? (VIP)</button>
+        <button class="chip" data-q="Can I bring my dog?">Can I bring my dog? (off-topic)</button>
+      </div>
+      <div class="chat" id="chat" aria-live="polite"></div>
       <form id="askForm" class="ask">
         <select name="ticketTier" title="Ticket tier filter">
           <option value="">Any tier</option>
@@ -106,16 +161,23 @@
     </section>
 
     <!-- API log -->
-    <section class="card log">
-      <div class="row-between">
-        <h2>API log <small>what the UI sent and got back</small></h2>
-        <button id="clearLog" class="ghost">Clear</button>
-      </div>
+    <details class="card log">
+      <summary><h2>API log <small>every request the UI makes, and the response</small></h2></summary>
+      <div class="row-end"><button id="clearLog" class="ghost small-btn">Clear</button></div>
       <ol id="apiLog"></ol>
-    </section>
+    </details>
   </main>
 
-  <div id="toast" class="toast" hidden></div>
+  <footer class="footer">
+    <span>Built by Saravanakumar S · Backend Engineer (Node.js, TypeScript)</span>
+    <span>
+      <a href="https://github.com/saravana-kumar-sk" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://www.linkedin.com/in/saravana-kumar-636674237" target="_blank" rel="noopener">LinkedIn</a>
+    </span>
+    <span class="muted small">Free-tier hosting: the first request after idle can take ~30–60 s while the server wakes up.</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
 
   <!-- Booking dialog -->
   <dialog id="bookDialog">
@@ -123,7 +185,7 @@
       <h3 id="bookTitle">Book seats</h3>
       <p id="bookMeta" class="muted"></p>
       <label>Seats (1–20) <input name="seats" type="number" min="1" max="20" value="1" required></label>
-      <p class="muted small">Each booking sends a fresh <code>Idempotency-Key</code>. After booking, “Retry same request” resends the same key to show the server replays the first result instead of booking twice.</p>
+      <p class="muted small">Each booking sends a fresh <code>Idempotency-Key</code>. After booking, <b>Retry same request</b> resends the same key: the server replays the first result instead of booking twice.</p>
       <div class="row-end">
         <button value="cancel" class="ghost" formnovalidate>Close</button>
         <button id="retryBtn" type="button" class="ghost" hidden>Retry same request</button>
