@@ -411,11 +411,18 @@ $('#askForm').addEventListener('submit', (e) => {
   const { question, ticketTier } = formData(e.target);
   if (!question.trim()) return;
   e.target.question.value = '';
-  if (state.mode === 'agent') askAgent(question.trim());
-  else ask(question.trim(), ticketTier || undefined);
+  const q = question.trim();
+  // Personal requests ("cancel my ticket", "I booked …") need the bookings agent, not policy RAG.
+  if (state.mode === 'rag' && state.user && PERSONAL_INTENT.test(q)) {
+    setMode('agent');
+    toast('Switched to the bookings agent: it can see and act on your own bookings');
+  }
+  if (state.mode === 'agent') askAgent(q);
+  else ask(q, ticketTier || undefined);
 });
 
 // ---------- tool-calling bookings agent ----------
+const PERSONAL_INTENT = /\b(my (booking|bookings|ticket|tickets|seat|seats|order|reservation|refund|cancellation)|i (have )?booked|this (ticket|booking|cancellation)|cancel (this|it|my|the)|booking id|bookings (do|have) i)\b|[0-9a-f]{8}-[0-9a-f]{4}-/i;
 function setMode(mode) {
   if (mode === 'agent' && !state.user) {
     toast('Sign in (or use the demo customer) to chat with the bookings agent');
