@@ -9,7 +9,9 @@ const state = {
   user: null,
   page: 1,
   total: 0,
-  booking: null, // { event, key, seats } for the open booking dialog
+  booking: null, // { event, key, seats, tier } for the open booking dialog
+  mode: 'rag', // 'rag' = policy Q&A, 'agent' = tool-calling bookings agent
+  agentHistory: [], // [{ role: 'user' | 'model', text }]
 };
 
 // ---------- helpers ----------
@@ -90,6 +92,7 @@ function saveSession(token, user) {
 function clearSession() {
   state.token = null;
   state.user = null;
+  if (state.mode === 'agent') setMode('rag');
   try { localStorage.removeItem('te.session'); } catch { /* ignore */ }
   renderSession();
   showTab('events', { scroll: false });
@@ -194,12 +197,13 @@ async function sendBooking(reuseKey) {
   const b = state.booking;
   if (!reuseKey) {
     b.seats = Number($('#bookForm').seats.value);
+    b.tier = $('#bookForm').tier.value;
     b.key = crypto.randomUUID();
   }
   const out = $('#bookResult');
   try {
     const { data, res } = await api('POST', '/bookings', {
-      body: { eventId: b.event.id, seatsBooked: b.seats },
+      body: { eventId: b.event.id, seatsBooked: b.seats, ticketTier: b.tier },
       headers: { 'Idempotency-Key': b.key },
     });
     const replay = res.headers.get('X-Idempotent-Replay') === 'true';
@@ -230,9 +234,12 @@ async function loadBookings() {
           el('td', {}, b.event_title),
           el('td', {}, b.venue),
           el('td', {}, fmtDate(b.event_date)),
+          el('td', {}, el('span', { class: `badge ${b.ticket_tier === 'VIP' ? '' : 'CONFIRMED'}` }, b.ticket_tier ?? 'STANDARD')),
           el('td', {}, b.seats_booked),
           el('td', {}, rupees(b.total_amount_paise)),
-          el('td', {}, el('span', { class: `badge ${b.status}` }, b.status)),
+          el('td', {}, el('span', { class: `badge ${b.status}` }, b.status),
+            b.status === 'CANCELLED' && b.refund_amount_paise != null
+              ? el('div', { class: 'refund' }, `refund ${rupees(b.refund_amount_paise)}`) : null),
           el('td', {}, b.status !== 'CANCELLED'
             ? el('button', { class: 'danger', on: { click: () => cancelBooking(b.id) } }, 'Cancel')
             : ''),
@@ -404,7 +411,63 @@ $('#askForm').addEventListener('submit', (e) => {
   const { question, ticketTier } = formData(e.target);
   if (!question.trim()) return;
   e.target.question.value = '';
-  ask(question.trim(), ticketTier || undefined);
+  if (state.mode === 'agent') askAgent(question.trim());
+  else ask(question.trim(), ticketTier || undefined);
+});
+
+// ---------- tool-calling bookings agent ----------
+function setMode(mode) {
+  if (mode === 'agent' && !state.user) {
+    toast('Sign in (or use the demo customer) to chat with the bookings agent');
+    $('#authPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  state.mode = mode;
+  $$('.mode-switch .mode').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  $$('.rag-only').forEach((n) => { n.hidden = mode === 'agent'; });
+  $$('.agent-flow, .agent-chips').forEach((n) => { n.hidden = mode !== 'agent'; });
+  $('#supportSub').textContent = mode === 'agent'
+    ? 'Gemini function calling over your own bookings + policies'
+    : 'RAG over the booking policy docs';
+  $('#askForm').question.placeholder = mode === 'agent'
+    ? 'e.g. Can I cancel my booking? How much would I get back?'
+    : 'Ask about refunds, VIP passes, booking errors…';
+  $('#chat').replaceChildren();
+  state.agentHistory = [];
+}
+
+async function askAgent(message) {
+  addMsg('user', message);
+  const pending = addMsg('bot', 'Thinking… (the agent may call several tools)');
+  try {
+    const { data } = await api('POST', '/agent/chat', { body: { message, history: state.agentHistory } });
+    state.agentHistory.push({ role: 'user', text: message }, { role: 'model', text: data.reply });
+    state.agentHistory = state.agentHistory.slice(-20);
+    pending.replaceChildren(...[
+      renderMarkdown(data.reply),
+      data.toolsExecuted?.length
+        ? el('div', { class: 'tools' }, ...data.toolsExecuted.map((t) =>
+          el('span', { class: `tool ${t.status}`, title: JSON.stringify(t.args) }, `🔧 ${t.name} · ${t.status}`)))
+        : null,
+      el('div', { class: 'metrics' }, `${data.iterations} step(s) · ${data.model} · ${data.latencyMs} ms`),
+    ].filter(Boolean));
+    if (data.toolsExecuted?.some((t) => t.name === 'cancel_booking')) loadEvents();
+  } catch (e) {
+    pending.classList.add('refused');
+    pending.textContent = e.status === 401
+      ? 'Your session expired. Please sign in again.'
+      : e.status === 429 ? e.message : `Error: ${e.message}`;
+  }
+  scrollChat();
+}
+
+$('.mode-switch').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (b) setMode(b.dataset.mode);
+});
+$('#agentQs').addEventListener('click', (e) => {
+  const chip = e.target.closest('button[data-q]');
+  if (chip) askAgent(chip.dataset.q);
 });
 
 // ---------- one-click demo logins (hosted demo only, DEMO_MODE=true) ----------

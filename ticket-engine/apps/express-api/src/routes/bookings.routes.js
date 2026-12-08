@@ -10,6 +10,7 @@ export const bookingsRouter = Router();
 const createBookingSchema = z.object({
   eventId: z.number().int().positive(),
   seatsBooked: z.number().int().positive().max(20),
+  ticketTier: z.enum(['STANDARD', 'VIP']).optional().default('STANDARD'),
 });
 
 // All booking routes require authentication
@@ -30,7 +31,7 @@ bookingsRouter.post(
     // Compute request hash to detect key reuse with different payload
     const requestHash = crypto
       .createHash('sha256')
-      .update(JSON.stringify({ eventId: req.body.eventId, seatsBooked: req.body.seatsBooked, userId: req.user.id }))
+      .update(JSON.stringify({ eventId: req.body.eventId, seatsBooked: req.body.seatsBooked, userId: req.user.id, ticketTier: req.body.ticketTier }))
       .digest('hex');
 
     const result = await bookingService.createBooking({
@@ -38,6 +39,7 @@ bookingsRouter.post(
       userId: req.user.id,
       eventId: req.body.eventId,
       seatsBooked: req.body.seatsBooked,
+      ticketTier: req.body.ticketTier,
       requestHash,
     });
 

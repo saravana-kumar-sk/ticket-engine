@@ -172,6 +172,15 @@ dialog::backdrop { background: rgba(16, 20, 36, .45); }
 dialog form { display: grid; gap: 10px; }
 .result { background: #f6f7fb; padding: 10px; border-radius: 9px; font-size: .76rem; overflow-x: auto; margin: 0; }
 
+.mode-switch { display: inline-flex; background: #f1f2f8; border-radius: 10px; padding: 3px; gap: 2px; }
+.mode-switch .mode { background: none; border: none; color: var(--muted); padding: 6px 12px; border-radius: 8px; font-size: .88rem; }
+.mode-switch .mode.active { background: #fff; color: var(--accent); font-weight: 600; box-shadow: var(--shadow); }
+.tools { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tool { font-size: .72rem; font-family: ui-monospace, Menlo, monospace; background: #eef0ff; color: #3b44b8; border-radius: 6px; padding: 2px 7px; }
+.tool.rejected { background: #fff1e6; color: #a14d00; }
+.tool.error { background: #fff0f0; color: var(--warn); }
+.refund { color: var(--ok); font-size: .8rem; }
+
 [hidden] { display: none !important; }
 
 @media (max-width: 560px) {

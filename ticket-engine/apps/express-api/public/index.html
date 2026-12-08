@@ -118,7 +118,7 @@
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Event</th><th>Venue</th><th>Date</th><th>Seats</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Event</th><th>Venue</th><th>Date</th><th>Tier</th><th>Seats</th><th>Amount</th><th>Status</th><th></th></tr></thead>
           <tbody id="bookingsBody"></tbody>
         </table>
       </div>
@@ -141,12 +141,25 @@
     <!-- Support / RAG -->
     <section data-panel="support" class="card" hidden>
       <div class="row-between">
-        <h2>Support assistant <small>RAG over the booking policy docs</small></h2>
+        <h2>Support assistant <small id="supportSub">RAG over the booking policy docs</small></h2>
+        <div class="mode-switch" role="tablist" aria-label="Assistant mode">
+          <button type="button" class="mode active" data-mode="rag">📄 Policy Q&amp;A</button>
+          <button type="button" class="mode" data-mode="agent">🤖 My bookings agent</button>
+        </div>
       </div>
-      <div class="rag-flow" aria-label="How the assistant answers">
+      <div class="rag-flow agent-flow" hidden aria-label="How the agent works">
+        <span>Your message</span><i>→</i><span>Gemini picks tools</span><i>→</i><span>list / get booking (your account only)</span><i>→</i><span>search_policies (RAG)</span><i>→</i><span>cancel_booking: quote → you confirm</span><i>→</i><span>Answer</span>
+      </div>
+      <div class="chips agent-chips" id="agentQs" hidden>
+        <button class="chip" data-q="What bookings do I have?">What bookings do I have?</button>
+        <button class="chip" data-q="Can I cancel my latest booking? How much refund would I get?">Can I cancel my latest booking? Refund?</button>
+        <button class="chip" data-q="What's the refund rule for my VIP booking?">Refund rule for my VIP booking?</button>
+        <button class="chip" data-q="Cancel booking 00000000-0000-4000-8000-000000000000">Cancel someone else's booking (should fail)</button>
+      </div>
+      <div class="rag-flow rag-only" aria-label="How the assistant answers">
         <span>Question</span><i>→</i><span>Gemini embedding</span><i>→</i><span>pgvector + full-text (RRF)</span><i>→</i><span>Guardrail ≥ 0.60</span><i>→</i><span>Top-3 context</span><i>→</i><span>Gemini answer + citations</span>
       </div>
-      <div class="chips" id="sampleQs">
+      <div class="chips rag-only" id="sampleQs">
         <button class="chip" data-q="How do I get my money back?">How do I get my money back?</button>
         <button class="chip" data-q="What does ERR_SEAT_LOCK_409 mean?">What does ERR_SEAT_LOCK_409 mean?</button>
         <button class="chip" data-q="What do VIP passes include?" data-tier="VIP">What do VIP passes include? (VIP)</button>
@@ -154,7 +167,7 @@
       </div>
       <div class="chat" id="chat" aria-live="polite"></div>
       <form id="askForm" class="ask">
-        <select name="ticketTier" title="Ticket tier filter">
+        <select name="ticketTier" class="rag-only" title="Ticket tier filter">
           <option value="">Any tier</option>
           <option value="STANDARD">Standard</option>
           <option value="VIP">VIP</option>
@@ -189,6 +202,12 @@
       <h3 id="bookTitle">Book seats</h3>
       <p id="bookMeta" class="muted"></p>
       <label>Seats (1–20) <input name="seats" type="number" min="1" max="20" value="1" required></label>
+      <label>Ticket tier
+        <select name="tier">
+          <option value="STANDARD">Standard: 50% refund up to 72 h before</option>
+          <option value="VIP">VIP (2× price): 100% refund up to 24 h before</option>
+        </select>
+      </label>
       <p class="muted small">Each booking sends a fresh <code>Idempotency-Key</code>. After booking, <b>Retry same request</b> resends the same key: the server replays the first result instead of booking twice.</p>
       <div class="row-end">
         <button value="cancel" class="ghost" formnovalidate>Close</button>

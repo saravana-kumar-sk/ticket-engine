@@ -104,12 +104,12 @@ function formatVectorLiteral(values: number[]): string {
 export const FALLBACK_GENERATION_MODEL =
   process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash';
 
-const RETRYABLE_STATUS = new Set([429, 500, 503]);
+export const RETRYABLE_STATUS = new Set([429, 500, 503]);
 
 /** Per-call time limits. The free Gemini tier can queue a request for 30 s+ under load. */
 export const PRIMARY_TIMEOUT_MS = Number(process.env.GEMINI_PRIMARY_TIMEOUT_MS ?? 8000);
 export const FALLBACK_TIMEOUT_MS = Number(process.env.GEMINI_FALLBACK_TIMEOUT_MS ?? 15000);
-const TIMEOUT_STATUS = 504;
+export const TIMEOUT_STATUS = 504;
 
 /**
  * Runs fn with an AbortSignal and rejects with status 504 after ms.
@@ -132,7 +132,7 @@ export async function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, ms
   }
 }
 
-function errorStatus(err: unknown): number | undefined {
+export function errorStatus(err: unknown): number | undefined {
   const e = err as { status?: unknown; code?: unknown; message?: unknown };
   if (typeof e?.status === 'number') return e.status;
   if (typeof e?.code === 'number') return e.code;
@@ -281,6 +281,76 @@ function deduplicateCitations(chunks: RetrievedChunk[]): Citation[] {
     }
   }
   return Array.from(byDoc.values());
+}
+
+export interface PolicyContext {
+  /** Top reranked chunks; empty when the guardrail fired. */
+  chunks: RetrievedChunk[];
+  citations: Citation[];
+  topCosineSimilarity: number;
+  candidateCount: number;
+  guardrailTriggered: boolean;
+  rerankerUsed: string;
+}
+
+/**
+ * Retrieval only (no generation): hybrid search + similarity guardrail + rerank.
+ * Used by askSupportAssistant and by the tool-calling agent's `search_policies` tool,
+ * so the agent gets grounded policy text without a second LLM call.
+ */
+export async function retrievePolicyContext(
+  question: string,
+  ticketTier?: TicketTier,
+  deps: QueryServiceDeps = {}
+): Promise<PolicyContext> {
+  const trimmedQuestion = question.trim();
+  if (!trimmedQuestion) {
+    throw new Error('Question must be a non-empty string');
+  }
+  const db: QueryExecutor = deps.db ?? pool;
+  const llm: RagLlmClient = deps.llm ?? createDefaultLlmClient();
+  const reranker: Reranker = deps.reranker ?? createReranker();
+
+  const queryVector = await llm.embedQuery(trimmedQuestion);
+  const tierFilter = ticketTier && ticketTier !== 'ALL' ? ticketTier : null;
+  const { rows } = await db.query<HybridSearchRow>(HYBRID_SEARCH_SQL, [
+    formatVectorLiteral(queryVector),
+    trimmedQuestion,
+    tierFilter,
+    HYBRID_TOP_K,
+  ]);
+  const candidates: RetrievedChunk[] = rows.map((row) => ({
+    id: row.id,
+    sourceDoc: row.source_doc,
+    ticketTier: row.ticket_tier ?? 'ALL',
+    content: row.content,
+    cosineSimilarity: Number(row.cosine_similarity),
+    ftsScore: Number(row.fts_score),
+    rrfScore: Number(row.rrf_score),
+  }));
+  const topCosineSimilarity = candidates.reduce(
+    (max, c) => (c.cosineSimilarity > max ? c.cosineSimilarity : max),
+    0
+  );
+  if (candidates.length === 0 || topCosineSimilarity < SIMILARITY_CUTOFF) {
+    return {
+      chunks: [],
+      citations: [],
+      topCosineSimilarity: Number(topCosineSimilarity.toFixed(4)),
+      candidateCount: candidates.length,
+      guardrailTriggered: true,
+      rerankerUsed: 'none',
+    };
+  }
+  const { chunks, rerankerUsed } = await rerankChunks(trimmedQuestion, candidates, RERANK_TOP_K, reranker);
+  return {
+    chunks,
+    citations: deduplicateCitations(chunks),
+    topCosineSimilarity: Number(topCosineSimilarity.toFixed(4)),
+    candidateCount: candidates.length,
+    guardrailTriggered: false,
+    rerankerUsed,
+  };
 }
 
 /**

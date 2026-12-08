@@ -11,7 +11,8 @@
     "./services/auth": "./src/services/auth.service.js",
     "./services/event": "./src/services/event.service.js",
     "./services/booking": "./src/services/booking.service.js",
-    "./rag": "./dist/rag/index.js"
+    "./rag": "./dist/rag/index.js",
+    "./agent": "./dist/agent/index.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -10,6 +10,10 @@ export {
 } from './reranker.js';
 export {
   askSupportAssistant,
+  retrievePolicyContext,
+  errorStatus,
+  RETRYABLE_STATUS,
+  TIMEOUT_STATUS,
   EMBEDDING_DIMENSIONS,
   EMBEDDING_MODEL,
   GENERATION_MODEL,
@@ -26,6 +30,7 @@ export {
   FALLBACK_TIMEOUT_MS,
 } from './queryService.js';
 export type {
+  PolicyContext,
   QueryExecutor,
   QueryServiceDeps,
   RagLlmClient,
